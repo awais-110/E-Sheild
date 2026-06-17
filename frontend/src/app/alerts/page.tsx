@@ -1,0 +1,142 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import {
+  AlertTriangle,
+  BatteryLow,
+  Bell,
+  CircleDollarSign,
+  CloudSun,
+  PowerOff,
+  ShieldAlert,
+  Gauge,
+  FileWarning,
+} from "lucide-react";
+
+import { EmptyState } from "@/components/shared/EmptyState";
+import { PageHeader } from "@/components/shared/PageHeader";
+import { Alert as AlertBanner, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { ALERT_FILTERS, ALERT_TYPE_LABELS } from "@/lib/constants";
+import type { AlertType } from "@/lib/types";
+import { formatTimestamp, getAlertBorderClass, getAlertSeverityClass } from "@/lib/utils";
+import { useScenarioStore } from "@/store/useScenarioStore";
+
+const ICONS: Record<AlertType, typeof AlertTriangle> = {
+  HEAT_RISK: AlertTriangle,
+  GRID_OUTAGE: PowerOff,
+  LOW_BATTERY: BatteryLow,
+  BATTERY_DISCHARGE: BatteryLow,
+  BUDGET_LIMIT: CircleDollarSign,
+  DEMAND_LIMIT: Gauge,
+  INSUFFICIENT_CAPACITY: ShieldAlert,
+  MISSING_DATA: FileWarning,
+  SOLAR_AVAILABLE: CloudSun,
+  BUDGET_WARNING: CircleDollarSign,
+};
+
+export default function AlertsPage() {
+  const { selectedScenarioId, alerts, error, loadAlerts } = useScenarioStore();
+  const [filter, setFilter] = useState<(typeof ALERT_FILTERS)[number]>("All");
+
+  useEffect(() => {
+    void loadAlerts(selectedScenarioId);
+  }, [loadAlerts, selectedScenarioId]);
+
+  const filteredAlerts = useMemo(() => {
+    if (filter === "All") {
+      return alerts;
+    }
+
+    return alerts.filter((alert) => ALERT_TYPE_LABELS[alert.type] === filter);
+  }, [alerts, filter]);
+
+  const counts = useMemo(() => {
+    return alerts.reduce<Record<string, number>>((acc, alert) => {
+      acc[ALERT_TYPE_LABELS[alert.type]] = (acc[ALERT_TYPE_LABELS[alert.type]] ?? 0) + 1;
+      return acc;
+    }, {});
+  }, [alerts]);
+
+  return (
+    <section>
+      <PageHeader
+        title="Alerts"
+        description="Review risk, outage, solar, battery, and budget alerts generated from optimization output."
+      />
+
+      {error ? (
+        <AlertBanner className="mb-6 border-red-200 bg-red-50 text-red-800">
+          <AlertTriangle className="size-4" aria-hidden="true" />
+          <AlertTitle>Unable to load alerts</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </AlertBanner>
+      ) : null}
+
+      <div className="mb-6 flex flex-wrap gap-2">
+        {ALERT_FILTERS.map((item) => (
+          <Button
+            key={item}
+            variant={filter === item ? "default" : "outline"}
+            size="sm"
+            onClick={() => setFilter(item)}
+          >
+            {item}
+            {item !== "All" ? (
+              <Badge variant="secondary" className="ml-2">
+                {counts[item] ?? 0}
+              </Badge>
+            ) : null}
+          </Button>
+        ))}
+      </div>
+
+      {filteredAlerts.length > 0 ? (
+        <div className="space-y-4">
+          {filteredAlerts.map((alert) => {
+            const Icon = ICONS[alert.type];
+
+            return (
+              <Card
+                key={alert.id}
+                className={`border-l-4 border-slate-100 shadow-sm ${getAlertBorderClass(alert.type)}`}
+              >
+                <CardContent className="flex gap-4 p-5">
+                  <div className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-slate-100">
+                    <Icon className="size-6 text-slate-700" aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-semibold text-slate-950">{alert.title}</h3>
+                      <Badge variant="outline" className={getAlertSeverityClass(alert.severity)}>
+                        {alert.type}
+                      </Badge>
+                      <Badge variant="outline" className="font-mono text-xs">
+                        {alert.reason_code}
+                      </Badge>
+                    </div>
+                    <p className="mt-2 text-sm leading-6 text-slate-700">{alert.message}</p>
+                    <p className="mt-2 text-xs text-slate-500">
+                      Affected interval: {formatTimestamp(alert.timestamp)}
+                    </p>
+                    <p className="mt-3 text-sm font-medium text-slate-950">
+                      Recommended action: {alert.recommended_action}
+                    </p>
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      ) : (
+        <EmptyState
+          icon={Bell}
+          title="No alerts available"
+          description="Alerts will appear after scenario results are generated by the API."
+        />
+      )}
+    </section>
+  );
+}

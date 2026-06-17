@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+next-env.d.ts
+
+# Local environment
+.env
+.env.*
+!.env.example
+!frontend/.env.example
+
+# Logs and runtime files
+*.log
+frontend/*.log
+backend/*.log
+.playwright-mcp/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
